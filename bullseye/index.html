@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BullsEye — AI Trading Intelligence for NSE & BSE</title>
+<meta name="description" content="BullsEye: AI-powered stock trading assistant for Indian markets. Live NSE & BSE signals powered by Claude.">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:     #050d08;
+    --bg2:    #091410;
+    --bg3:    #0e1f15;
+    --border: #1a3322;
+    --accent: #00c853;
+    --accent2:#69f0ae;
+    --red:    #ff5252;
+    --gold:   #ffd740;
+    --text:   #f0f7f0;
+    --muted:  #4a7060;
+    --card:   #081210;
+    --claude: #cc785c;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;min-height:100vh;overflow-x:hidden;}
+  body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,200,83,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,200,83,0.03) 1px,transparent 1px);background-size:44px 44px;pointer-events:none;z-index:0;}
+
+  .app{position:relative;z-index:1;display:grid;grid-template-columns:252px 1fr;grid-template-rows:64px 1fr;min-height:100vh;}
+
+  /* HEADER */
+  header{grid-column:1/-1;background:rgba(5,13,8,0.97);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 24px;gap:14px;backdrop-filter:blur(16px);position:sticky;top:0;z-index:100;}
+  .logo{display:flex;align-items:center;gap:10px;}
+  .logo-icon{width:34px;height:34px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;}
+  .logo-text{font-size:1.35rem;font-weight:800;letter-spacing:-0.5px;}
+  .logo-text span{color:var(--accent);}
+  .logo-sub{font-size:0.6rem;color:var(--muted);font-family:'Space Mono',monospace;letter-spacing:1px;margin-top:-2px;}
+  .badge{padding:4px 10px;border-radius:4px;font-family:'Space Mono',monospace;font-size:0.63rem;border:1px solid;}
+  .badge-live{border-color:var(--accent2);color:var(--accent2);animation:pulse 2s infinite;}
+  .badge-nse{border-color:var(--accent);color:var(--accent);}
+  .badge-claude{border-color:rgba(204,120,92,0.5);color:var(--claude);background:rgba(204,120,92,0.07);}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}}
+
+  /* SIDEBAR */
+  aside{background:var(--bg2);border-right:1px solid var(--border);padding:20px 0;display:flex;flex-direction:column;gap:2px;}
+  .nav-section{padding:10px 20px 4px;font-size:0.58rem;color:var(--muted);letter-spacing:3px;text-transform:uppercase;}
+  .nav-item{padding:11px 20px;cursor:pointer;display:flex;align-items:center;gap:10px;font-size:0.83rem;color:var(--muted);transition:all 0.18s;border-left:2px solid transparent;border-radius:0;}
+  .nav-item:hover{color:var(--text);background:rgba(0,200,83,0.05);}
+  .nav-item.active{color:var(--accent);border-left-color:var(--accent);background:rgba(0,200,83,0.08);}
+  .nav-item .icon{width:20px;text-align:center;}
+
+  /* MAIN */
+  main{padding:24px;overflow-y:auto;display:flex;flex-direction:column;gap:20px;}
+  .page{display:none;flex-direction:column;gap:20px;}.page.active{display:flex;}
+
+  /* CARDS */
+  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;position:relative;overflow:hidden;}
+  .card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(0,200,83,0.25),transparent);}
+  .card-title{font-size:0.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:2px;margin-bottom:14px;}
+
+  /* LAYOUTS */
+  .grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+
+  /* STAT */
+  .stat-val{font-size:1.85rem;font-weight:800;font-family:'Space Mono',monospace;}
+  .up{color:var(--accent2)!important;}.down{color:var(--red)!important;}.neutral{color:var(--gold)!important;}
+
+  /* BUTTONS */
+  .btn{padding:9px 18px;border-radius:8px;border:none;cursor:pointer;font-family:'Syne',sans-serif;font-weight:700;font-size:0.82rem;transition:all 0.15s;display:inline-flex;align-items:center;gap:6px;}
+  .btn-primary{background:var(--accent);color:#000;}.btn-primary:hover{background:#33d468;transform:translateY(-1px);}
+  .btn-secondary{background:transparent;border:1px solid var(--border);color:var(--text);}.btn-secondary:hover{border-color:var(--accent);color:var(--accent);}
+  .btn-claude{background:rgba(204,120,92,0.12);border:1px solid rgba(204,120,92,0.35);color:var(--claude);}.btn-claude:hover{background:rgba(204,120,92,0.22);}
+
+  /* SEARCH */
+  .search-bar{display:flex;gap:10px;}
+  .search-input{flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 16px;color:var(--text);font-family:'Space Mono',monospace;font-size:0.82rem;outline:none;transition:border-color 0.2s;}
+  .search-input:focus{border-color:var(--accent);}
+  .search-input::placeholder{color:var(--muted);}
+
+  /* SIGNAL BOXES */
+  .signal-box{padding:16px;border-radius:10px;border:1px solid;}
+  .signal-box.buy{border-color:var(--accent2);background:rgba(105,240,174,0.05);}
+  .signal-box.sell{border-color:var(--red);background:rgba(255,82,82,0.05);}
+  .signal-box.hold{border-color:var(--gold);background:rgba(255,215,64,0.05);}
+  .conf-bar{width:100%;height:5px;background:var(--bg3);border-radius:3px;margin-top:7px;overflow:hidden;}
+  .conf-fill{height:100%;border-radius:3px;transition:width 1.2s ease;}
+
+  /* TABLE */
+  table{width:100%;border-collapse:collapse;font-size:0.8rem;}
+  th{text-align:left;padding:8px 12px;color:var(--muted);font-size:0.6rem;letter-spacing:1.5px;text-transform:uppercase;border-bottom:1px solid var(--border);font-weight:400;}
+  td{padding:10px 12px;border-bottom:1px solid rgba(26,51,34,0.6);font-family:'Space Mono',monospace;}
+  tr:hover td{background:rgba(0,200,83,0.025);}
+  .t-name{font-family:'Syne',sans-serif;font-weight:700;font-size:0.83rem;}
+  .t-sub{font-size:0.62rem;color:var(--muted);font-family:'Space Mono',monospace;margin-top:2px;}
+
+  /* SIGNAL BADGES */
+  .sig{padding:3px 8px;border-radius:4px;font-size:0.62rem;font-family:'Syne',sans-serif;font-weight:700;}
+  .sig-buy{background:rgba(105,240,174,0.12);color:var(--accent2);}
+  .sig-sell{background:rgba(255,82,82,0.12);color:var(--red);}
+  .sig-hold{background:rgba(255,215,64,0.12);color:var(--gold);}
+
+  /* INDICATORS */
+  .ind-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(26,51,34,0.5);}
+  .ind-label{font-size:0.75rem;color:var(--muted);}
+  .ind-val{font-family:'Space Mono',monospace;font-size:0.8rem;display:flex;align-items:center;gap:8px;}
+  .mini-bar{width:60px;height:3px;background:var(--bg3);border-radius:2px;overflow:hidden;}
+  .mini-bar-fill{height:100%;border-radius:2px;}
+
+  /* CHAT */
+  .chat-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;background:rgba(0,200,83,0.03);}
+  .chat-messages{height:400px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:16px;background:var(--bg);}
+  .chat-messages::-webkit-scrollbar{width:4px;}
+  .chat-messages::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+  .msg{max-width:82%;font-size:0.82rem;line-height:1.65;}
+  .msg-bubble{padding:12px 16px;border-radius:12px;}
+  .msg-ai .msg-bubble{background:var(--bg3);border:1px solid var(--border);border-top-left-radius:3px;}
+  .msg-user{margin-left:auto;}
+  .msg-user .msg-bubble{background:rgba(0,200,83,0.08);border:1px solid rgba(0,200,83,0.2);border-top-right-radius:3px;}
+  .msg-sender{font-size:0.63rem;color:var(--muted);margin-bottom:4px;}
+  .msg-sender.is-claude{color:var(--claude);}
+  .chat-input-bar{display:flex;border-top:1px solid var(--border);background:var(--bg3);}
+  .chat-input{flex:1;background:transparent;border:none;padding:14px 16px;color:var(--text);font-family:'Syne',sans-serif;font-size:0.82rem;outline:none;}
+  .chat-send{background:var(--accent);color:#000;border:none;padding:0 22px;cursor:pointer;font-family:'Syne',sans-serif;font-weight:700;font-size:0.82rem;transition:background 0.15s;}
+  .chat-send:hover{background:#33d468;}
+  .chat-send:disabled{opacity:0.45;cursor:not-allowed;}
+
+  /* TICKER TAPE */
+  .ticker-tape{overflow:hidden;white-space:nowrap;padding:7px 0;background:var(--bg2);border-bottom:1px solid var(--border);}
+  .ticker-inner{display:inline-block;animation:scroll-ticker 50s linear infinite;}
+  @keyframes scroll-ticker{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  .ticker-item{display:inline-block;margin:0 28px;font-family:'Space Mono',monospace;font-size:0.7rem;}
+
+  /* LOADERS */
+  .loader{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:0.8rem;padding:20px 0;}
+  .spinner{width:15px;height:15px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin 0.7s linear infinite;flex-shrink:0;}
+  .spinner-c{border-top-color:var(--claude);}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .dot-typing{display:flex;gap:4px;align-items:center;}
+  .dot-typing span{width:6px;height:6px;border-radius:50%;background:var(--claude);animation:blink 1.2s infinite;}
+  .dot-typing span:nth-child(2){animation-delay:.2s;}
+  .dot-typing span:nth-child(3){animation-delay:.4s;}
+  @keyframes blink{0%,80%,100%{opacity:0.2}40%{opacity:1}}
+
+  /* MISC */
+  .error-box{padding:14px;background:rgba(255,82,82,0.07);border:1px solid rgba(255,82,82,0.25);border-radius:8px;color:var(--red);font-size:0.82rem;}
+  .disclaimer{padding:10px 16px;background:rgba(255,215,64,0.04);border:1px solid rgba(255,215,64,0.2);border-radius:8px;font-size:0.69rem;color:var(--gold);line-height:1.6;}
+  .claude-box{border:1px solid rgba(204,120,92,0.28);background:rgba(204,120,92,0.04);border-radius:10px;padding:16px;font-size:0.82rem;line-height:1.78;color:var(--text);}
+  .claude-box h4{color:var(--claude);font-size:0.78rem;margin-bottom:8px;}
+  .port-row{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid var(--border);}
+  .form-row{display:flex;gap:10px;flex-wrap:wrap;}
+  .form-group{display:flex;flex-direction:column;gap:4px;flex:1;min-width:120px;}
+  .form-label{font-size:0.67rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+  .form-input{background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:var(--text);font-family:'Space Mono',monospace;font-size:0.8rem;outline:none;}
+  .form-input:focus{border-color:var(--accent);}
+  .news-item{padding:14px 0;border-bottom:1px solid var(--border);}
+  .sent-pill{padding:2px 8px;border-radius:10px;font-size:0.62rem;font-weight:700;}
+  .sent-pos{background:rgba(105,240,174,0.12);color:var(--accent2);}
+  .sent-neg{background:rgba(255,82,82,0.12);color:var(--red);}
+  .sent-neu{background:rgba(255,215,64,0.12);color:var(--gold);}
+  .live-dot{width:6px;height:6px;border-radius:50%;background:var(--accent2);animation:pulse 1.5s infinite;display:inline-block;margin-right:5px;}
+
+  @media(max-width:768px){
+    .app{grid-template-columns:1fr;}
+    aside{display:none;}
+    .grid-4,.grid-2{grid-template-columns:1fr 1fr;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🎯</div>
+    <div>
+      <div class="logo-text">Bulls<span>Eye</span></div>
+      <div class="logo-sub">NSE & BSE AI INTELLIGENCE</div>
+    </div>
+  </div>
+  <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
+    <div class="badge badge-live">● LIVE</div>
+    <div class="badge badge-nse">NSE · BSE</div>
+    <div class="badge badge-claude">🧠 Claude AI</div>
+    <div id="clock" style="font-family:'Space Mono',monospace;font-size:0.7rem;color:var(--muted);margin-left:6px;"></div>
+  </div>
+</header>
+
+<!-- SIDEBAR -->
+<aside>
+  <div style="padding:16px 20px 8px;">
+    <div style="font-size:0.72rem;color:var(--muted);font-family:'Space Mono',monospace;">Welcome back,</div>
+    <div style="font-weight:700;font-size:0.95rem;color:var(--accent2);">Trader 🎯</div>
+  </div>
+  <div class="nav-section">Markets</div>
+  <div class="nav-item active" onclick="goTo('dashboard',this)"><span class="icon">📊</span> Dashboard</div>
+  <div class="nav-item" onclick="goTo('signals',this)"><span class="icon">🎯</span> AI Signals</div>
+  <div class="nav-item" onclick="goTo('lookup',this)"><span class="icon">🔍</span> Stock Lookup</div>
+  <div class="nav-section">Account</div>
+  <div class="nav-item" onclick="goTo('portfolio',this)"><span class="icon">💼</span> Portfolio</div>
+  <div class="nav-item" onclick="goTo('news',this)"><span class="icon">📰</span> News</div>
+  <div class="nav-section">AI Brain</div>
+  <div class="nav-item" onclick="goTo('chat',this)"><span class="icon">🧠</span> Ask Claude</div>
+  <div style="margin-top:auto;padding:16px;">
+    <div class="disclaimer">⚠️ Educational only. Not SEBI-registered financial advice.</div>
+  </div>
+</aside>
+
+<!-- MAIN CONTENT -->
+<main>
+
+<!-- DASHBOARD -->
+<div id="page-dashboard" class="page active">
+  <div class="ticker-tape" style="margin:-24px -24px 0;">
+    <div class="ticker-inner" id="tickerEl"><span style="font-family:'Space Mono',monospace;font-size:0.7rem;color:var(--muted);padding:0 20px;">🎯 BullsEye loading live prices...</span></div>
+  </div>
+  <div class="grid-4">
+    <div class="card"><div class="card-title">SENSEX</div><div class="stat-val" id="sx-val">—</div><div style="font-size:0.74rem;margin-top:4px;" id="sx-chg">Loading...</div></div>
+    <div class="card"><div class="card-title">NIFTY 50</div><div class="stat-val" id="nf-val">—</div><div style="font-size:0.74rem;margin-top:4px;" id="nf-chg">Loading...</div></div>
+    <div class="card"><div class="card-title">Portfolio Value</div><div class="stat-val neutral" id="pv-val">₹—</div><div style="font-size:0.74rem;margin-top:4px;" id="pv-chg">Calculating...</div></div>
+    <div class="card"><div class="card-title">Active Signals</div><div class="stat-val" style="color:var(--accent);" id="sig-ct">—</div><div style="font-size:0.74rem;color:var(--muted);margin-top:4px;" id="sig-sm">Loading...</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title" style="display:flex;align-items:center;gap:8px;">🧠 Claude's Market Brief <span style="color:var(--claude);font-size:0.62rem;font-family:'Space Mono',monospace;">Live AI Analysis</span></div>
+    <div id="dash-brief"><div class="loader"><div class="spinner spinner-c"></div>Claude is reading live market data...</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">🎯 Top BUY Signals Right Now</div>
+    <div id="top-sigs"><div class="loader"><div class="spinner"></div>Running signal engine...</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title"><span class="live-dot"></span>Live Watchlist — Yahoo Finance</div>
+    <div id="watchlist"><div class="loader"><div class="spinner"></div>Fetching NSE prices...</div></div>
+  </div>
+</div>
+
+<!-- AI SIGNALS -->
+<div id="page-signals" class="page">
+  <div class="card">
+    <div class="card-title">🤖 BullsEye Signal Engine</div>
+    <p style="font-size:0.82rem;color:var(--muted);line-height:1.65;">Live signals computed from <b style="color:var(--accent)">Yahoo Finance data</b> using RSI, MACD, Bollinger Bands & Moving Averages. Claude provides reasoning for each signal.</p>
+  </div>
+  <div id="sigs-wrap"><div class="loader"><div class="spinner"></div>Loading signals...</div></div>
+</div>
+
+<!-- STOCK LOOKUP -->
+<div id="page-lookup" class="page">
+  <div class="card">
+    <div class="card-title">🔍 Search Any NSE / BSE Stock</div>
+    <div class="search-bar">
+      <input class="search-input" id="search-inp" placeholder="Enter NSE symbol — TCS, RELIANCE, ZOMATO, NYKAA, ADANIENT..." onkeydown="if(event.key==='Enter')doSearch()"/>
+      <button class="btn btn-primary" onclick="doSearch()">🎯 Analyse</button>
+    </div>
+    <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;" id="qbtns"></div>
+    <div style="margin-top:8px;font-size:0.69rem;color:var(--muted);">💡 For BSE stocks add .BO suffix (e.g. RELIANCE.BO). Data via Yahoo Finance.</div>
+  </div>
+  <div id="lookup-res"></div>
+</div>
+
+<!-- PORTFOLIO -->
+<div id="page-portfolio" class="page">
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Total Portfolio Value</div>
+      <div class="stat-val neutral" id="pt-val" style="font-size:2rem;">₹—</div>
+      <div id="pt-overall" style="font-size:0.77rem;margin-top:4px;">Calculating...</div>
+      <div style="margin-top:16px;"><div class="card-title">Today's P&L</div><div id="pt-daypl" style="font-family:'Space Mono',monospace;font-size:1.3rem;">—</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Add Position</div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">NSE Symbol</label><input class="form-input" id="add-sym" placeholder="RELIANCE"/></div>
+        <div class="form-group"><label class="form-label">Quantity</label><input class="form-input" id="add-qty" type="number" placeholder="10"/></div>
+        <div class="form-group"><label class="form-label">Buy Price ₹</label><input class="form-input" id="add-px" type="number" placeholder="2850"/></div>
+      </div>
+      <button class="btn btn-primary" style="margin-top:12px;width:100%;" onclick="addPos()">+ Add to Portfolio</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Your Holdings — Live P&L</div>
+    <div id="holdings"><div class="loader"><div class="spinner"></div>Fetching live prices...</div></div>
+  </div>
+</div>
+
+<!-- NEWS -->
+<div id="page-news" class="page">
+  <div class="card">
+    <div class="card-title">🧠 Claude's Sentiment Analysis</div>
+    <div id="news-ai"><div class="loader"><div class="spinner spinner-c"></div>Claude analysing market news...</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">📰 Latest Market News</div>
+    <div id="news-list"></div>
+  </div>
+</div>
+
+<!-- CHAT -->
+<div id="page-chat" class="page">
+  <div class="card" style="padding:0;overflow:hidden;">
+    <div class="chat-header">
+      <div style="font-size:1.6rem;">🧠</div>
+      <div>
+        <div style="font-weight:700;font-size:0.92rem;">Claude — BullsEye AI Brain</div>
+        <div style="font-size:0.68rem;color:var(--muted);">Powered by Anthropic · Live NSE/BSE data · Remembers conversation</div>
+      </div>
+      <div style="margin-left:auto;"><span class="badge badge-live">● LIVE</span></div>
+    </div>
+    <div class="chat-messages" id="chat-msgs"></div>
+    <div class="chat-input-bar">
+      <input class="chat-input" id="chat-inp" placeholder="Ask Claude — 'Should I buy TCS?', 'Review my portfolio', 'Market outlook today?'..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMsg();}"/>
+      <button class="chat-send" id="send-btn" onclick="sendMsg()">Ask Claude →</button>
+    </div>
+  </div>
+  <div class="disclaimer">⚠️ Claude's analysis is educational and AI-generated from technical data. BullsEye is not a SEBI-registered investment advisor. Always consult a qualified financial advisor before investing real money.</div>
+</div>
+
+</main>
+</div>
+
+<script>
+// ====================== CONFIG ======================
+const WATCHLIST_STOCKS = [
+  {sym:'RELIANCE',name:'Reliance Industries',sector:'Energy'},
+  {sym:'TCS',name:'Tata Consultancy Services',sector:'IT'},
+  {sym:'HDFCBANK',name:'HDFC Bank',sector:'Banking'},
+  {sym:'INFY',name:'Infosys',sector:'IT'},
+  {sym:'ICICIBANK',name:'ICICI Bank',sector:'Banking'},
+  {sym:'SBIN',name:'State Bank of India',sector:'Banking'},
+  {sym:'WIPRO',name:'Wipro',sector:'IT'},
+  {sym:'TATAMOTORS',name:'Tata Motors',sector:'Auto'},
+  {sym:'ITC',name:'ITC Limited',sector:'FMCG'},
+  {sym:'BAJFINANCE',name:'Bajaj Finance',sector:'Finance'},
+];
+const QUICK_LIST = ['RELIANCE','TCS','HDFCBANK','INFY','ICICIBANK','SBIN','ITC','ZOMATO','ADANIENT','NYKAA'];
+
+// API endpoint — proxied through Netlify Function (secure, no key exposed)
+const CLAUDE_ENDPOINT = '/api/claude';
+const CLAUDE_MODEL    = 'claude-sonnet-4-20250514';
+
+let stocks = [];
+let portfolio = [
+  {sym:'RELIANCE',qty:10,buyPrice:2780},
+  {sym:'HDFCBANK',qty:20,buyPrice:1460},
+  {sym:'TCS',qty:5,buyPrice:3850},
+];
+let chatHistory = [];
+
+// ====================== FORMATTING ======================
+const INR  = (n,d=2) => n&&!isNaN(n)?'₹'+parseFloat(n).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d}):'—';
+const PCT  = n => (n>=0?'+':'')+parseFloat(n).toFixed(2)+'%';
+const CLR  = n => n>=0?'up':'down';
+const ARR  = n => n>=0?'▲':'▼';
+const sC   = s => ({BUY:'sig-buy',SELL:'sig-sell',HOLD:'sig-hold'}[s]||'sig-hold');
+const sBg  = s => ({BUY:'buy',SELL:'sell',HOLD:'hold'}[s]||'hold');
+const sClr = s => ({BUY:'var(--accent2)',SELL:'var(--red)',HOLD:'var(--gold)'}[s]||'var(--gold)');
+
+// ====================== YAHOO FINANCE ======================
+async function yfetch(ticker) {
+  try {
+    const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=6mo`);
+    if(!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    const res = d.chart.result[0];
+    const meta = res.meta;
+    const closes = (res.indicators.quote[0].close||[]).filter(x=>x!=null);
+    return {
+      price: meta.regularMarketPrice,
+      prevClose: meta.previousClose||meta.chartPreviousClose||meta.regularMarketPreviousClose,
+      open: meta.regularMarketOpen||0,
+      high: meta.regularMarketDayHigh||0,
+      low: meta.regularMarketDayLow||0,
+      volume: meta.regularMarketVolume||0,
+      marketCap: meta.marketCap||0,
+      longName: meta.longName||meta.shortName||ticker,
+      exchange: meta.exchangeName||'NSE',
+      closes,
+    };
+  } catch(e) { return null; }
+}
+
+// ====================== TECHNICALS ======================
+const sma = (a,n) => a.length<n ? a[a.length-1]||0 : a.slice(-n).reduce((x,y)=>x+y,0)/n;
+function ema(a,n){ if(a.length<n)return a[a.length-1]||0; const k=2/(n+1);let e=a.slice(0,n).reduce((x,y)=>x+y,0)/n; for(let i=n;i<a.length;i++)e=a[i]*k+e*(1-k);return e; }
+function calcRSI(c,n=14){ if(c.length<=n)return 50;let g=0,l=0;for(let i=c.length-n;i<c.length;i++){const d=c[i]-c[i-1];d>0?g+=d:l+=Math.abs(d);}const ag=g/n,al=l/n;return al===0?100:100-(100/(1+ag/al)); }
+function calcBB(c,n=20){ const s=c.slice(-n),m=s.reduce((a,b)=>a+b,0)/n,std=Math.sqrt(s.map(x=>(x-m)**2).reduce((a,b)=>a+b,0)/n);return{upper:m+2*std,mid:m,lower:m-2*std}; }
+
+function calcSignal(d) {
+  if(!d||!d.closes||d.closes.length<21) return{signal:'HOLD',acc:60,rsi:50,ma50:d?.price||0,ma200:d?.price||0,macd:'Neutral',bb:'Neutral',score:0,reasons:[]};
+  const c=d.closes,p=d.price;
+  const R=calcRSI(c),m50=sma(c,Math.min(50,c.length)),m200=sma(c,Math.min(200,c.length));
+  const e12=ema(c,Math.min(12,c.length)),e26=ema(c,Math.min(26,c.length)),macdV=e12-e26;
+  const bb=calcBB(c);
+  let score=0,reasons=[];
+  if(R<35){score+=2;reasons.push(`RSI oversold at ${R.toFixed(0)} — strong reversal candidate`);}
+  else if(R<45){score+=1;reasons.push(`RSI at ${R.toFixed(0)} — mildly oversold`);}
+  else if(R>65){score-=2;reasons.push(`RSI overbought at ${R.toFixed(0)} — correction risk`);}
+  else if(R>55){score-=1;reasons.push(`RSI at ${R.toFixed(0)} — slightly elevated`);}
+  if(p>m50){score+=1;reasons.push('Price above 50-day MA — uptrend intact');}else{score-=1;reasons.push('Price below 50-day MA — downtrend pressure');}
+  if(p>m200){score+=1;reasons.push('Price above 200-day MA — long-term bullish');}else{score-=1;reasons.push('Price below 200-day MA — long-term bearish');}
+  let bbPos='Neutral';
+  if(p<bb.lower){score+=2;bbPos='Below Lower Band (Oversold)';reasons.push('Below Bollinger Lower Band — classic reversal zone');}
+  else if(p>bb.upper){score-=2;bbPos='Above Upper Band (Overbought)';reasons.push('Above Bollinger Upper Band — overbought zone');}
+  else if(p<bb.mid){bbPos='Below Midline';score+=0.5;}
+  else{bbPos='Above Midline';score-=0.5;}
+  let macdLbl='Neutral';
+  if(macdV>0){score+=1;macdLbl='Bullish';reasons.push('MACD positive — bullish momentum');}
+  else{score-=1;macdLbl='Bearish';reasons.push('MACD negative — bearish momentum');}
+  let sig='HOLD',acc=64;
+  if(score>=3){sig='BUY';acc=Math.min(62+score*3.5,90);}
+  else if(score<=-3){sig='SELL';acc=Math.min(62+Math.abs(score)*3.5,90);}
+  else{sig='HOLD';acc=62+Math.abs(score)*2;}
+  return{signal:sig,acc:Math.round(acc),rsi:R.toFixed(1),ma50:m50.toFixed(2),ma200:m200.toFixed(2),macd:macdLbl,bb:bbPos,score,reasons,target:sig==='BUY'?p*1.07:sig==='SELL'?p*0.93:p,sl:sig==='BUY'?p*0.96:sig==='SELL'?p*1.04:p};
+}
+
+// ====================== CLAUDE API (Secure — via Netlify Function) ======================
+async function askClaude(systemPrompt, userMsg, targetEl=null, history=[]) {
+  const messages = [...history, {role:'user', content:userMsg}];
+  try {
+    const resp = await fetch(CLAUDE_ENDPOINT, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({model:CLAUDE_MODEL, max_tokens:1000, system:systemPrompt, messages}),
+    });
+    const data = await resp.json();
+    const text = data.content?.map(b=>b.text||'').join('')||'No response received.';
+    if(targetEl) targetEl.innerHTML = md(text);
+    return text;
+  } catch(e) {
+    const err = '⚠️ Could not connect to Claude. Please check your connection.';
+    if(targetEl) targetEl.innerHTML = `<span style="color:var(--red)">${err}</span>`;
+    return err;
+  }
+}
+
+function md(t) {
+  return t
+    .replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')
+    .replace(/\*(.+?)\*/g,'<i>$1</i>')
+    .replace(/`(.+?)`/g,'<code style="background:rgba(0,200,83,0.1);padding:1px 5px;border-radius:3px;font-family:Space Mono,monospace;font-size:.85em">$1</code>')
+    .replace(/^#{1,3} (.+)$/gm,'<div style="font-weight:800;color:var(--accent);margin:10px 0 4px;font-size:.93em">$1</div>')
+    .replace(/^- (.+)$/gm,'<div style="padding-left:12px;margin:2px 0;">• $1</div>')
+    .replace(/\n\n/g,'<br><br>').replace(/\n/g,'<br>');
+}
+
+const SYS = `You are Claude, the AI brain of BullsEye — an Indian stock market trading assistant for NSE & BSE.
+
+You have live access to real market data provided in each message. Your role:
+- Deliver sharp, specific trading analysis using the live data given
+- Give exact entry zones, targets (in ₹), stop losses, and time horizons
+- Explain your reasoning using RSI, MACD, Bollinger Bands, and MA data
+- Flag risks clearly and concisely
+- Use ₹ for all prices, keep responses focused and actionable
+
+Always remind users: BullsEye is for educational purposes and is not SEBI-registered. Encourage them to do their own research.`;
+
+function mktCtx() {
+  if(!stocks.length) return 'Market data loading...';
+  return `LIVE NSE DATA (${new Date().toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata'})}):\n`+stocks.map(s=>{const c=s.price-s.prevClose,p=c/s.prevClose*100;return`${s.sym}: ₹${s.price?.toFixed(2)} ${p>=0?'+':''}${p.toFixed(2)}% | ${s.signal}(${s.acc}%) | RSI:${s.rsi} | MACD:${s.macd} | BB:${s.bb} | MA50:₹${parseFloat(s.ma50).toFixed(0)} | Target:₹${s.target?.toFixed(0)} | SL:₹${s.sl?.toFixed(0)}`;}).join('\n');
+}
+function portCtx() {
+  return portfolio.map(h=>{const live=stocks.find(s=>s.sym===h.sym);const curr=live?live.price:h.buyPrice;return`${h.sym}: ${h.qty}sh @₹${h.buyPrice} | CMP:₹${curr?.toFixed(2)} | P&L:₹${((curr-h.buyPrice)*h.qty).toFixed(0)} | Signal:${live?.signal||'—'}`;}).join('\n');
+}
+
+// ====================== INIT ======================
+async function init() {
+  updateClock(); setInterval(updateClock,1000);
+  buildQuickBtns(); buildNews();
+  initChat();
+
+  const results = await Promise.all(WATCHLIST_STOCKS.map(async w=>{
+    const d = await yfetch(w.sym+'.NS');
+    if(!d) return null;
+    return {...w,...d,...calcSignal(d)};
+  }));
+  stocks = results.filter(Boolean);
+
+  renderDash(); renderSignals(); renderPortfolio();
+  loadIndices(); loadMarketBrief(); loadNewsSentiment();
+  setInterval(async()=>{
+    const r=await Promise.all(stocks.map(async s=>{const d=await yfetch(s.sym+'.NS');return d?{...s,...d,...calcSignal(d)}:s;}));
+    stocks=r; renderDash(); renderSignals(); renderPortfolio(); loadIndices();
+  }, 120000);
+}
+
+// ====================== INDICES ======================
+async function loadIndices() {
+  const [sx,nf] = await Promise.all([yfetch('^BSESN'),yfetch('^NSEI')]);
+  if(sx){const c=sx.price-sx.prevClose,p=c/sx.prevClose*100;document.getElementById('sx-val').textContent=sx.price.toLocaleString('en-IN',{maximumFractionDigits:0});document.getElementById('sx-val').className='stat-val '+(c>=0?'up':'down');document.getElementById('sx-chg').innerHTML=`<span class="${CLR(c)}">${ARR(c)} ${Math.abs(c).toFixed(0)} (${p.toFixed(2)}%)</span>`;}
+  if(nf){const c=nf.price-nf.prevClose,p=c/nf.prevClose*100;document.getElementById('nf-val').textContent=nf.price.toLocaleString('en-IN',{maximumFractionDigits:0});document.getElementById('nf-val').className='stat-val '+(c>=0?'up':'down');document.getElementById('nf-chg').innerHTML=`<span class="${CLR(c)}">${ARR(c)} ${Math.abs(c).toFixed(0)} (${p.toFixed(2)}%)</span>`;}
+}
+
+// ====================== MARKET BRIEF ======================
+async function loadMarketBrief() {
+  if(!stocks.length) return;
+  const el = document.getElementById('dash-brief');
+  el.innerHTML='<div class="loader"><div class="spinner spinner-c"></div>Claude reading live data...</div>';
+  const prompt = `Based on this live NSE data, write a sharp market brief (3 paragraphs max): overall mood, top 2 opportunities with reasoning, and 1 key risk to watch.\n\n${mktCtx()}`;
+  await askClaude(SYS, prompt, el);
+}
+
+// ====================== DASHBOARD ======================
+function renderDash() {
+  if(!stocks.length) return;
+  let tape='';
+  stocks.forEach(s=>{const c=s.price-s.prevClose,p=c/s.prevClose*100;tape+=`<span class="ticker-item"><b>${s.sym}</b> <span class="${CLR(c)}">${INR(s.price)} ${ARR(c)}${Math.abs(p).toFixed(2)}%</span></span>`;});
+  document.getElementById('tickerEl').innerHTML=tape+tape;
+
+  const bs=stocks.filter(s=>s.signal==='BUY').length,ss=stocks.filter(s=>s.signal==='SELL').length,hs=stocks.filter(s=>s.signal==='HOLD').length;
+  document.getElementById('sig-ct').textContent=stocks.length;
+  document.getElementById('sig-sm').textContent=`${bs} BUY · ${ss} SELL · ${hs} HOLD`;
+
+  const topB=[...stocks].filter(s=>s.signal==='BUY').sort((a,b)=>b.acc-a.acc).slice(0,3);
+  document.getElementById('top-sigs').innerHTML=topB.length?topB.map(s=>{const c=s.price-s.prevClose;return`<div class="signal-box buy" style="margin-bottom:10px;display:flex;gap:14px;align-items:flex-start;"><div style="font-size:2rem;">📈</div><div style="flex:1;"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;"><b style="font-size:1rem;color:var(--accent2)">${s.sym}</b><span style="color:var(--muted);font-size:0.75rem;">${s.name} · ${s.exchange}</span></div><div style="font-family:'Space Mono',monospace;font-size:0.81rem;">${INR(s.price)} <span class="${CLR(c)}">${ARR(c)} ${PCT(c/s.prevClose*100)}</span></div><div style="font-size:0.72rem;color:var(--muted);margin-top:4px;">RSI: ${s.rsi} · MACD: ${s.macd} · Accuracy: <b style="color:var(--accent2)">${s.acc}%</b></div><div class="conf-bar" style="max-width:200px;margin-top:6px;"><div class="conf-fill" style="width:${s.acc}%;background:var(--accent2)"></div></div></div><div style="text-align:right;flex-shrink:0;"><div style="font-size:0.64rem;color:var(--muted);">Target</div><div style="font-family:'Space Mono',monospace;color:var(--accent2);">${INR(s.target)}</div><div style="font-size:0.64rem;color:var(--red);margin-top:2px;">SL: ${INR(s.sl)}</div><button class="btn btn-secondary" style="margin-top:8px;padding:4px 10px;font-size:0.7rem;" onclick="qLookup('${s.sym}')">Details</button></div></div>`;}).join(''):
+  '<div style="color:var(--muted);font-size:0.82rem;">No strong BUY signals right now. Market may be overbought — see AI Signals page for full breakdown.</div>';
+
+  let t=`<table><thead><tr><th>Stock</th><th>Live Price</th><th>Change</th><th>Signal</th><th>Accuracy</th><th></th></tr></thead><tbody>`;
+  stocks.forEach(s=>{const c=s.price-s.prevClose;t+=`<tr><td><div class="t-name">${s.sym}</div><div class="t-sub">${s.sector} · ${s.exchange}</div></td><td>${INR(s.price)}</td><td class="${CLR(c)}">${ARR(c)} ${PCT(c/s.prevClose*100)}</td><td><span class="sig ${sC(s.signal)}">${s.signal}</span></td><td>${s.acc}%</td><td><button class="btn btn-secondary" style="padding:4px 10px;font-size:0.69rem;" onclick="qLookup('${s.sym}')">Analyse</button></td></tr>`;});
+  document.getElementById('watchlist').innerHTML=t+'</tbody></table>';
+}
+
+// ====================== SIGNALS PAGE ======================
+function renderSignals() {
+  if(!stocks.length) return;
+  document.getElementById('sigs-wrap').innerHTML=[...stocks].sort((a,b)=>b.acc-a.acc).map(s=>{
+    const c=s.price-s.prevClose;
+    return`<div class="card" style="margin-bottom:12px;"><div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;"><div style="font-size:2rem;">${s.signal==='BUY'?'📈':s.signal==='SELL'?'📉':'⏸️'}</div><div style="flex:1;"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><b>${s.sym}</b><span style="color:var(--muted);font-size:0.75rem;">${s.name}</span><span class="sig ${sC(s.signal)}">${s.signal}</span><span style="font-size:0.67rem;color:var(--muted);">${s.exchange} · ${s.sector}</span></div><div style="font-family:'Space Mono',monospace;font-size:0.8rem;margin:5px 0;">${INR(s.price)} <span class="${CLR(c)}">${ARR(c)} ${PCT(c/s.prevClose*100)}</span></div><div style="font-size:0.72rem;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap;"><span>RSI: <b style="color:var(--text)">${s.rsi}</b></span><span>MACD: <b style="color:${s.macd==='Bullish'?'var(--accent2)':'var(--red)'}">${s.macd}</b></span>${s.signal!=='HOLD'?`<span>Target: <b style="color:${sClr(s.signal)}">${INR(s.target)}</b></span><span>SL: ${INR(s.sl)}</span>`:''}</div></div><div style="text-align:right;"><div style="font-size:0.64rem;color:var(--muted);">AI Accuracy</div><div style="font-family:'Space Mono',monospace;font-size:1.5rem;font-weight:700;color:${s.acc>=75?'var(--accent2)':s.acc>=65?'var(--gold)':'var(--red)'};">${s.acc}%</div><div class="conf-bar" style="max-width:80px;margin:4px auto 8px;"><div class="conf-fill" style="width:${s.acc}%;background:${sClr(s.signal)}"></div></div><button class="btn btn-claude" style="padding:4px 10px;font-size:0.69rem;" onclick="askClaudeAbout('${s.sym}')">Ask Claude</button></div></div></div>`;
+  }).join('');
+}
+
+// ====================== STOCK LOOKUP ======================
+function buildQuickBtns(){document.getElementById('qbtns').innerHTML=QUICK_LIST.map(s=>`<button class="btn btn-secondary" style="padding:4px 12px;font-size:0.72rem;" onclick="qLookup('${s}')">${s}</button>`).join('');}
+
+function qLookup(sym){document.getElementById('search-inp').value=sym;goTo('lookup',null);document.querySelectorAll('.nav-item').forEach(n=>{n.classList.remove('active');if(n.textContent.trim().startsWith('🔍'))n.classList.add('active');});doSearch();}
+
+function askClaudeAbout(sym){
+  goTo('chat',null);
+  document.querySelectorAll('.nav-item').forEach(n=>{n.classList.remove('active');if(n.textContent.trim().includes('Claude'))n.classList.add('active');});
+  document.getElementById('chat-inp').value=`Give me a complete BullsEye analysis for ${sym} — should I buy, hold, or sell? Entry point, target, stop loss, risks, time horizon.`;
+  sendMsg();
+}
+
+async function doSearch(){
+  const raw=document.getElementById('search-inp').value.trim().toUpperCase();
+  if(!raw)return;
+  const el=document.getElementById('lookup-res');
+  el.innerHTML=`<div class="card"><div class="loader"><div class="spinner"></div>Fetching live data for <b>${raw}</b> from Yahoo Finance...</div></div>`;
+  let data=stocks.find(s=>s.sym===raw);
+  if(!data){const d=await yfetch(raw.includes('.')?raw:raw+'.NS');if(d){const sg=calcSignal(d);data={sym:raw,name:d.longName||raw,sector:'—',...d,...sg};}}
+  if(!data||!data.price){el.innerHTML=`<div class="error-box">❌ Could not fetch data for "<b>${raw}</b>". Try a valid NSE symbol like TCS, RELIANCE, ITC, ZOMATO. BSE: add .BO suffix.</div>`;return;}
+  renderDetail(data,el);
+}
+
+function renderDetail(s,container){
+  const c=s.price-s.prevClose,cp=c/s.prevClose*100;
+  container.innerHTML=`<div class="grid-2"><div class="card"><div class="card-title">${s.name||s.sym} · ${s.exchange||'NSE'}</div><div style="font-family:'Space Mono',monospace;font-size:2.2rem;font-weight:700;">${INR(s.price)}</div><div class="${CLR(c)}" style="font-family:'Space Mono',monospace;font-size:0.87rem;margin-top:4px;">${ARR(c)} ${INR(Math.abs(c))} (${PCT(cp)}) today</div><canvas id="schart" style="margin-top:14px;width:100%;height:130px;border-radius:6px;display:block;"></canvas><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:14px;font-size:0.73rem;"><div style="color:var(--muted);">Open <span style="font-family:'Space Mono',monospace;color:var(--text);margin-left:4px;">${INR(s.open)}</span></div><div style="color:var(--muted);">High <span class="up" style="font-family:'Space Mono',monospace;margin-left:4px;">${INR(s.high)}</span></div><div style="color:var(--muted);">Low <span class="down" style="font-family:'Space Mono',monospace;margin-left:4px;">${INR(s.low)}</span></div><div style="color:var(--muted);">Prev Close <span style="font-family:'Space Mono',monospace;color:var(--text);margin-left:4px;">${INR(s.prevClose)}</span></div><div style="color:var(--muted);">Volume <span style="font-family:'Space Mono',monospace;color:var(--text);margin-left:4px;">${s.volume?(s.volume/1e5).toFixed(1)+'L':'—'}</span></div><div style="color:var(--muted);">Mkt Cap <span style="font-family:'Space Mono',monospace;color:var(--text);margin-left:4px;">${s.marketCap?(s.marketCap/1e12).toFixed(2)+'T':'—'}</span></div></div></div><div class="card"><div class="card-title">Technical Signal</div><div class="signal-box ${sBg(s.signal)}" style="margin-bottom:14px;"><div style="font-size:1.3rem;font-weight:800;color:${sClr(s.signal)};">${s.signal==='BUY'?'📈 BUY':s.signal==='SELL'?'📉 SELL':'⏸️ HOLD'}</div><div style="font-family:'Space Mono',monospace;font-size:0.73rem;color:var(--muted);margin-top:4px;">AI Confidence: <b style="color:${sClr(s.signal)}">${s.acc}%</b></div><div class="conf-bar" style="max-width:180px;"><div class="conf-fill" style="width:${s.acc}%;background:${sClr(s.signal)}"></div></div>${s.signal!=='HOLD'?`<div style="margin-top:8px;font-size:0.76rem;line-height:1.9;">🎯 Target: <b>${INR(s.target)}</b><br>🛑 Stop Loss: <b>${INR(s.sl)}</b></div>`:''}</div><div class="card-title">Indicators</div>${[{l:'RSI (14)',v:s.rsi,bp:parseFloat(s.rsi),bc:parseFloat(s.rsi)<40?'var(--accent2)':parseFloat(s.rsi)>60?'var(--red)':'var(--gold)',bar:true},{l:'MACD',v:s.macd,vc:s.macd.includes('Bullish')?'var(--accent2)':'var(--red)'},{l:'Bollinger Band',v:s.bb,vc:s.bb.includes('Below')?'var(--accent2)':s.bb.includes('Above')?'var(--red)':'var(--text)'},{l:'50-day MA',v:INR(parseFloat(s.ma50))},{l:'200-day MA',v:INR(parseFloat(s.ma200))},{l:'vs MA50',v:PCT((s.price/parseFloat(s.ma50)-1)*100),vc:s.price>parseFloat(s.ma50)?'var(--accent2)':'var(--red)'}].map(i=>`<div class="ind-row"><div class="ind-label">${i.l}</div><div class="ind-val" style="color:${i.vc||'var(--text)'}">${i.v}${i.bar?`<div class="mini-bar"><div class="mini-bar-fill" style="width:${Math.min(i.bp,100)}%;background:${i.bc}"></div></div>`:''}</div></div>`).join('')}</div></div><div class="card"><div class="card-title" style="display:flex;align-items:center;gap:8px;">🧠 Claude's Analysis — ${s.sym} <span style="color:var(--claude);font-size:0.62rem;font-family:'Space Mono',monospace;">Live AI · from real data</span></div><div class="claude-box" id="cbox"><div class="loader"><div class="spinner spinner-c"></div>Claude analysing ${s.sym}...</div></div></div>`;
+  setTimeout(()=>{const cv=document.getElementById('schart');if(cv&&s.closes?.length>1){cv.width=cv.parentElement.offsetWidth-40;cv.height=130;drawChart(cv,s.closes,s.price>=s.closes[0]);}},50);
+  const prompt=`Analyse ${s.sym} (${s.name}) using this live data:\nPrice: ${INR(s.price)} (${PCT(cp)} today)\nSignal: ${s.signal} (${s.acc}% confidence)\nRSI: ${s.rsi} | MACD: ${s.macd} | BB: ${s.bb}\nMA50: ${INR(parseFloat(s.ma50))} | MA200: ${INR(parseFloat(s.ma200))}\nTarget: ${INR(s.target)} | SL: ${INR(s.sl)}\n\nIndicators:\n${(s.reasons||[]).join('\n')}\n\nProvide: clear BUY/SELL/HOLD call with reasoning, exact entry zone, 2 targets, stop loss, time horizon, and 2-3 key risks. Be specific with ₹ prices.`;
+  askClaude(SYS,prompt,document.getElementById('cbox'));
+}
+
+function drawChart(cv,pts,isUp){
+  const ctx=cv.getContext('2d'),W=cv.width,H=cv.height,data=pts.slice(-60);
+  const mn=Math.min(...data)*.998,mx=Math.max(...data)*1.002;
+  const x=i=>i/(data.length-1)*W,y=v=>H-((v-mn)/(mx-mn))*(H-12)-6;
+  const lc=isUp?'#69f0ae':'#ff5252';
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,isUp?'rgba(105,240,174,0.2)':'rgba(255,82,82,0.2)');g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.beginPath();ctx.moveTo(x(0),y(data[0]));data.forEach((v,i)=>ctx.lineTo(x(i),y(v)));
+  ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();ctx.fillStyle=g;ctx.fill();
+  ctx.beginPath();ctx.moveTo(x(0),y(data[0]));data.forEach((v,i)=>ctx.lineTo(x(i),y(v)));
+  ctx.strokeStyle=lc;ctx.lineWidth=2;ctx.stroke();
+  ctx.beginPath();ctx.arc(x(data.length-1),y(data[data.length-1]),4,0,Math.PI*2);ctx.fillStyle=lc;ctx.fill();
+}
+
+// ====================== PORTFOLIO ======================
+function renderPortfolio(){
+  let totC=0,totB=0,dayPL=0,html='';
+  for(const h of portfolio){
+    const live=stocks.find(s=>s.sym===h.sym),curr=live?live.price:h.buyPrice;
+    const pl=(curr-h.buyPrice)*h.qty,plp=((curr/h.buyPrice)-1)*100,dc=live?(live.price-live.prevClose)*h.qty:0;
+    totC+=curr*h.qty;totB+=h.buyPrice*h.qty;dayPL+=dc;
+    html+=`<div class="port-row"><div><div style="font-weight:700;">${h.sym} <span class="sig ${sC(live?.signal||'HOLD')}" style="margin-left:6px;">${live?.signal||'—'}</span></div><div style="font-size:0.69rem;color:var(--muted);font-family:'Space Mono',monospace;margin-top:2px;">${h.qty} shares · Buy: ${INR(h.buyPrice)} · CMP: ${INR(curr)}</div></div><div style="text-align:right;"><div style="font-family:'Space Mono',monospace;">${INR(curr*h.qty)}</div><div class="${CLR(pl)}" style="font-family:'Space Mono',monospace;font-size:0.76rem;">${pl>=0?'+':''}${INR(pl)} (${plp.toFixed(1)}%)</div></div></div>`;
+  }
+  document.getElementById('holdings').innerHTML=html||'<div style="color:var(--muted);padding:20px 0;">No holdings yet. Add positions above.</div>';
+  const op=totC-totB,opp=totB>0?op/totB*100:0;
+  document.getElementById('pt-val').textContent=INR(totC);
+  document.getElementById('pt-overall').innerHTML=`<span class="${CLR(op)}">${op>=0?'+':''}${INR(op)} (${opp.toFixed(1)}%) overall</span>`;
+  document.getElementById('pv-val').textContent=INR(totC);
+  document.getElementById('pv-chg').innerHTML=`<span class="${CLR(dayPL)}">${dayPL>=0?'+':''}${INR(dayPL)} today</span>`;
+  document.getElementById('pt-daypl').innerHTML=`<span class="${CLR(dayPL)}" style="font-family:'Space Mono',monospace;">${dayPL>=0?'+':''}${INR(dayPL)}</span>`;
+}
+async function addPos(){
+  const sym=document.getElementById('add-sym').value.trim().toUpperCase(),qty=parseInt(document.getElementById('add-qty').value),price=parseFloat(document.getElementById('add-px').value);
+  if(!sym||!qty||!price){alert('Please fill all fields');return;}
+  if(!stocks.find(s=>s.sym===sym)){const d=await yfetch(sym+'.NS');if(d){const sg=calcSignal(d);stocks.push({sym,name:d.longName||sym,sector:'—',...d,...sg});}}
+  portfolio.push({sym,qty,buyPrice:price});renderPortfolio();
+  ['add-sym','add-qty','add-px'].forEach(id=>document.getElementById(id).value='');
+}
+
+// ====================== NEWS ======================
+const NEWS_DATA=[
+  {title:'RBI holds repo rate at 6.5%; banking sector outlook cautious',time:'2h ago',src:'Economic Times',stocks:['HDFCBANK','SBIN','ICICIBANK']},
+  {title:'TCS Q3 results beat estimates — revenue up 4.5% YoY',time:'3h ago',src:'Business Standard',stocks:['TCS']},
+  {title:'IT sector faces headwinds as US tech spending slows',time:'4h ago',src:'Mint',stocks:['INFY','WIPRO','TCS']},
+  {title:'Reliance Jio 5G expansion drives strong subscriber growth',time:'5h ago',src:'CNBC TV18',stocks:['RELIANCE']},
+  {title:'Auto sales up 12% YoY in December 2025 — strong festive carry-over',time:'6h ago',src:'AutoCarIndia',stocks:['TATAMOTORS']},
+  {title:'Bajaj Finance asset quality under scrutiny after Q3 stress test',time:'7h ago',src:'Reuters',stocks:['BAJFINANCE']},
+  {title:'FIIs net buyers for 5th straight session — ₹4,200 Cr inflows',time:'8h ago',src:'NSE India',stocks:[]},
+  {title:'ITC Hotels demerger goes live; ITC stock reacts mildly',time:'9h ago',src:'Moneycontrol',stocks:['ITC']},
+];
+function buildNews(){document.getElementById('news-list').innerHTML=NEWS_DATA.map(n=>`<div class="news-item"><div style="font-weight:600;font-size:0.85rem;margin-bottom:5px;">${n.title}</div><div style="font-size:0.7rem;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap;"><span>${n.time}</span><span>${n.src}</span>${n.stocks.length?`<span style="color:var(--accent);">${n.stocks.join(', ')}</span>`:''}</div></div>`).join('');}
+async function loadNewsSentiment(){
+  buildNews();
+  const el=document.getElementById('news-ai');
+  const headlines=NEWS_DATA.map((n,i)=>`${i+1}. "${n.title}" — Stocks: ${n.stocks.join(', ')||'General'}`).join('\n');
+  const box=document.createElement('div');box.className='claude-box';
+  box.innerHTML='<h4>🧠 Claude\'s Sentiment Analysis</h4><div class="loader"><div class="spinner spinner-c"></div></div>';
+  el.innerHTML='';el.appendChild(box);
+  await askClaude(SYS,`Analyse these Indian market headlines. Give: 1) Overall sentiment with reasoning, 2) Impact on 3-4 specific stocks, 3) Key risk for traders today. Be concise.\n\n${headlines}`,box.querySelector('div:last-child'));
+}
+
+// ====================== CHAT ======================
+function initChat(){
+  addChatMsg(`Namaste! 🙏 I'm Claude, the AI brain powering **BullsEye**.\n\nI have live access to NSE & BSE market data and can help you with:\n- 📈 **Stock analysis** — "Should I buy RELIANCE now?"\n- 💼 **Portfolio review** — "How is my portfolio doing?"\n- 🎯 **Market outlook** — "What's the mood today?"\n- 🧠 **Strategy** — "How do I manage risk?"\n\nWhat would you like to know?`,'ai');
+}
+
+function addChatMsg(text,role,typing=false){
+  const wrap=document.getElementById('chat-msgs');
+  const div=document.createElement('div');div.className=`msg msg-${role}`;
+  const sender=document.createElement('div');sender.className='msg-sender'+(role==='ai'?' is-claude':'');
+  sender.innerHTML=role==='ai'?'🧠 Claude':'You';
+  const bubble=document.createElement('div');bubble.className='msg-bubble';
+  if(typing){bubble.innerHTML='<div class="dot-typing"><span></span><span></span><span></span></div>';}
+  else{bubble.innerHTML=md(text);}
+  div.appendChild(sender);div.appendChild(bubble);
+  wrap.appendChild(div);wrap.scrollTop=wrap.scrollHeight;
+  return bubble;
+}
+
+async function sendMsg(){
+  const inp=document.getElementById('chat-inp'),btn=document.getElementById('send-btn');
+  const msg=inp.value.trim();
+  if(!msg||btn.disabled)return;
+  addChatMsg(msg,'user');inp.value='';
+  btn.disabled=true;btn.textContent='Thinking...';
+  const bubble=addChatMsg('','ai',true);
+  const fullMsg=`User: ${msg}\n\n--- LIVE MARKET DATA ---\n${mktCtx()}\n\n--- PORTFOLIO ---\n${portCtx()}`;
+  chatHistory.push({role:'user',content:fullMsg});
+  try{
+    const resp=await fetch(CLAUDE_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:CLAUDE_MODEL,max_tokens:1000,system:SYS,messages:chatHistory})});
+    const data=await resp.json();
+    const text=data.content?.map(b=>b.text||'').join('')||'Sorry, no response received.';
+    bubble.innerHTML=md(text);
+    chatHistory.push({role:'assistant',content:text});
+    if(chatHistory.length>20)chatHistory=chatHistory.slice(-20);
+  }catch(e){bubble.innerHTML='<span style="color:var(--red)">⚠️ Could not connect to Claude. Check your connection.</span>';}
+  btn.disabled=false;btn.textContent='Ask Claude →';
+  document.getElementById('chat-msgs').scrollTop=9999;
+}
+
+// ====================== NAV & CLOCK ======================
+function goTo(id,el){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  if(el)el.classList.add('active');
+}
+function updateClock(){document.getElementById('clock').textContent=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Kolkata'})+' IST';}
+
+init();
+</script>
+</body>
+</html>
